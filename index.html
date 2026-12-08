@@ -1,0 +1,72 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>Message Check — SMS spam detector</title>
+  <style>
+    :root { color-scheme: light; --ink:#182b27; --muted:#70807b; --line:#dce5df; --green:#176b52; --pale:#eaf4ee; --paper:#fff; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; background:#f5f7f4; color:var(--ink); font:16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; display:grid; place-items:center; padding:28px 16px; }
+    main { width:min(100%,690px) }
+    .top { display:flex; align-items:center; gap:12px; margin-bottom:42px }
+    .mark { width:38px;height:38px;border-radius:12px;background:var(--green);color:white;display:grid;place-items:center;font-size:19px;font-weight:700 }
+    .brand { font-weight:700; letter-spacing:-.02em }
+    .tag { margin-left:auto;color:var(--muted);font-size:13px }
+    h1 { margin:0; font-size:clamp(34px,7vw,48px); letter-spacing:-.055em; line-height:1.08 }
+    .intro { color:var(--muted); margin:14px 0 28px; max-width:510px }
+    .card { background:var(--paper); border:1px solid var(--line); border-radius:20px; padding:24px; box-shadow:0 12px 36px #213b2b0a }
+    label { display:block; font-weight:650; font-size:14px; margin-bottom:10px }
+    textarea { display:block; width:100%; min-height:166px; resize:vertical; border:1px solid var(--line); border-radius:12px; padding:15px; font:inherit; outline:none; color:var(--ink); background:#fcfdfb; transition:border .15s,box-shadow .15s }
+    textarea:focus { border-color:#65a58b; box-shadow:0 0 0 3px #176b5217 }
+    .row { display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:14px }
+    #count,.hint { color:var(--muted);font-size:12px }
+    button { border:0; border-radius:10px; background:var(--green);color:white;padding:12px 18px;font:600 14px inherit; font-family:inherit; cursor:pointer; transition:background .15s,transform .15s }
+    button:hover { background:#105640;transform:translateY(-1px) }
+    button:disabled { opacity:.65;cursor:wait;transform:none }
+    .result { display:none; margin-top:18px; border-radius:12px; padding:16px; align-items:center; gap:13px }
+    .result.show { display:flex }
+    .result.spam { background:#fff0ed;color:#913d32 }
+    .result.ham { background:var(--pale);color:#1a6048 }
+    .icon { width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#ffffffa8;font-weight:800 }
+    .result-title { font-weight:700 }
+    .result-sub { font-size:13px;opacity:.8 }
+    .error { background:#fff0ed;color:#913d32;border-radius:10px;padding:12px;margin-top:14px;display:none;font-size:14px }
+    footer { color:var(--muted);font-size:12px;margin:18px 3px }
+    @media(max-width:520px){.tag{display:none}.card{padding:18px}.row{align-items:flex-end}.hint{max-width:165px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top"><div class="mark">M</div><div class="brand">Message Check</div><div class="tag">A tiny machine learning demo</div></header>
+    <h1>Is it spam?</h1>
+    <p class="intro">Paste a text message below. A Naive Bayes model will check it and show you what it thinks.</p>
+    <section class="card" aria-label="Spam message checker">
+      <form id="form">
+        <label for="message">Your message</label>
+        <textarea id="message" maxlength="2000" placeholder="e.g. Congratulations! Claim your free prize now…" required></textarea>
+        <div class="row"><span id="count">0 / 2,000</span><button id="submit" type="submit">Check message <span aria-hidden="true">→</span></button></div>
+      </form>
+      <div class="error" id="error" role="alert"></div>
+      <div class="result" id="result" aria-live="polite"><div class="icon" id="icon"></div><div><div class="result-title" id="title"></div><div class="result-sub" id="sub"></div></div></div>
+    </section>
+    <footer>Runs locally · Trained on a small sample dataset · For learning purposes</footer>
+  </main>
+  <script>
+    const form=document.querySelector('#form'), input=document.querySelector('#message'), count=document.querySelector('#count'), button=document.querySelector('#submit'), result=document.querySelector('#result'), error=document.querySelector('#error');
+    input.addEventListener('input',()=>count.textContent=`${input.value.length.toLocaleString()} / 2,000`);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault(); error.style.display='none'; result.className='result'; button.disabled=true; button.textContent='Checking…';
+      try {
+        const response=await fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:input.value})});
+        const data=await response.json(); if(!response.ok) throw new Error(data.message||data);
+        const spam=data.label==='spam'; result.className=`result show ${spam?'spam':'ham'}`;
+        document.querySelector('#icon').textContent=spam?'!':'✓'; document.querySelector('#title').textContent=spam?'Likely spam':'Looks like a normal message';
+        document.querySelector('#sub').textContent=`Model confidence: ${Math.round(data.confidence*100)}%`;
+      } catch(e) { error.textContent=typeof e.message==='string'?e.message:'Could not analyze the message. Please try again.'; error.style.display='block'; }
+      finally { button.disabled=false; button.innerHTML='Check message <span aria-hidden="true">→</span>'; }
+    });
+  </script>
+</body>
+</html>
